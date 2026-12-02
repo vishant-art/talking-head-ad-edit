@@ -86,13 +86,15 @@ Why: cutting on transcript times alone clips the first consonant of the next wor
 - Small, left-aligned or centred at chest height, below the chin and above the bottom UI (roughly 55 to 70% of the frame height on 9:16). Never covering the mouth.
 - Two to five words per caption, timed to word timestamps from the re-transcribed cut.
 - One emphasis style at most (a colour or weight on the number or price), not every word.
-- Check that the font has every glyph you need. Some display serifs (Instrument Serif, for example) have no rupee sign and show a box; Playfair Display does.
+- Check that the font has every glyph you need. In our renders some display serifs (Instrument Serif, for example) showed a box for the rupee sign; Playfair Display showed it. Fonts get updated, so render a test still.
 
 Burn in from an SRT or ASS file:
 
 ```bash
 ffmpeg -i cut.mp4 -vf "subtitles=cut.ass" -c:v libx264 -crf 17 -c:a copy captioned.mp4
 ```
+
+The `subtitles` filter needs an ffmpeg built with libass. Check with `ffmpeg -hide_banner -filters | grep subtitles`; if nothing prints, your build leaves it out (the default Homebrew ffmpeg 8 build we tested did). Use a fuller build, or burn captions in your editor.
 
 Why: big centred bold captions on every word, with a coloured serif emphasis word, read as an AI template. Viewers and clients notice. Small type placed with intent looks edited.
 
@@ -110,8 +112,8 @@ Use real recorded sounds only (licensed libraries or CC0 packs). Synthesised sin
 - Find each sound's peak and place the peak on the frame it belongs to, not the file start.
 
 ```bash
-# prints "<time in s> <peak dBFS>" for the loudest moment
-ffmpeg -hide_banner -nostats -i whoosh.wav -af "astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.Peak_level" -f null - 2>&1 | awk '/pts_time/{split($0,a,"pts_time:");t=a[2]+0} /Peak_level=/{split($0,b,"=");print t, b[2]}' | sort -k2 -g | tail -1
+# prints "<time in s> <peak dBFS>" for the first loudest 10 ms window (480 samples at 48 kHz)
+ffmpeg -hide_banner -nostats -i whoosh.wav -af "asetnsamples=n=480,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.Peak_level" -f null - 2>&1 | awk '/pts_time/{split($0,a,"pts_time:");t=a[2]+0} /Peak_level=/{split($0,b,"=");print t, b[2]}' | sort -s -k2,2 -gr | head -1
 ```
 
 - Log each file's source, id and licence in a `SOURCES.txt` next to the project. Library download links often expire within an hour, so download once and keep the file.
